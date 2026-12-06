@@ -2,7 +2,7 @@
 
 The Mac dashboard has a cloud companion at https://home-air-quality.jmwright-045.chatgpt.site. It is owner-private and requires ChatGPT sign-in. A Sites-hosted D1 database stores the measurements, collection log, and sanitized Amazon source values. The Mac logger continues independently.
 
-GitHub Actions polls Amazon at minutes 7, 17, 27, 37, 47 and 57 each hour (UTC). The runner needs no connection to the Mac. The air quality monitor must remain powered, connected to Wi-Fi, and registered to the Amazon account. GitHub can delay or drop scheduled jobs; collection cannot be guaranteed and gaps are visible in history. The UI marks collection overdue after 25 minutes. This is an unofficial Amazon integration and may require sign-in again if Amazon revokes its session.
+GitHub Actions polls Amazon every five minutes at minutes 2, 7, 12, …, 57 of each hour (UTC). The runner needs no connection to the Mac. The air quality monitor must remain powered, connected to Wi-Fi, and registered to the Amazon account. GitHub can delay or drop scheduled jobs; collection cannot be guaranteed and gaps are visible in history. The UI marks collection overdue after 25 minutes. This is an unofficial Amazon integration and may require sign-in again if Amazon revokes its session.
 
 ## Security
 
@@ -12,7 +12,7 @@ The session grants account access beyond individual monitor readings because Ama
 
 ## Collection and CI
 
-`collect.yml` installs only the small collector dependency set and runs for one collection per job. At 10-minute intervals there are about 4,320–4,464 jobs per 30–31-day month. The workflows use standard GitHub-hosted Ubuntu runners, which are free in public repositories under [GitHub’s current billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Paid larger runners, artifact/cache storage and other services have separate billing rules. Public repositories can have scheduled workflows disabled after 60 days without repository activity; see [GitHub’s schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). CI tests and builds source on push/PR; it does not redeploy the Site. Deployments follow the Sites versioning workflow and use the matching source commit.
+`collect.yml` installs only the small collector dependency set and runs for one collection per job. At 5-minute intervals there are about 8,640–8,928 jobs per 30–31-day month. The workflows use standard GitHub-hosted Ubuntu runners, which are free in public repositories under [GitHub’s current billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Paid larger runners, artifact/cache storage and other services have separate billing rules. Public repositories can have scheduled workflows disabled after 60 days without repository activity; see [GitHub’s schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). CI tests and builds source on push/PR; it does not redeploy the Site. Deployments follow the Sites versioning workflow and use the matching source commit.
 
 Readings are deduplicated by monitor, metric and Amazon measurement timestamp, preserving original precision. Stale or unreliable measurement times are kept in the table and excluded from the graph. Existing local data is imported in bounded, retry-safe batches and remains on the Mac. No historical Amazon API series has been imported.
 
