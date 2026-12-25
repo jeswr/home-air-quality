@@ -1,7 +1,7 @@
 import cookieHelper from 'alexa-cookie2';
 import { createAmazonClient } from './amazon_client.mjs';
 import { endpointQuery, monitorsFrom, sessionRegion } from './amazon.mjs';
-import { readMonitor } from './monitor.mjs';
+import { collectionOutcome, readMonitor } from './monitor.mjs';
 import { sealSession, openSession } from './session.mjs';
 import { siteClient } from './site-client.mjs';
 const {SITE_URL,SITE_BEARER,COLLECTOR_TOKEN,SESSION_KEY}=process.env;
@@ -25,7 +25,7 @@ try {
   let amazon=createAmazonClient(()=>session);
   const devices=monitorsFrom(await amazon('/nexus/v1/graphql',{query:endpointQuery}));
   if(!devices.length)throw new Error('No monitor found.');
-  const monitors=[];
+  const monitors=[],failures=[];
   for(const device of devices) {
     try {
       const options={report:d=>console.log('Monitor retry diagnostics: '+JSON.stringify(d))};
@@ -35,12 +35,17 @@ try {
         session=await refresh(session);await call('/api/collector/session',sealSession(session,SESSION_KEY));
         amazon=createAmazonClient(()=>session);monitors.push(await readMonitor(amazon,device,options));
       }
-    } catch {monitors.push({id:device.id,name:device.name,readings:[],error:'Monitor readings unavailable.'});}
+    } catch(error) {
+      failures.push(error);
+      monitors.push({id:device.id,name:device.name,readings:[],error:'Monitor readings unavailable.'});
+    }
   }
   errorStage='storage';
   const result=await call('/api/collector',{connected:true,fetchedAt:new Date().toISOString(),monitors});
   console.log(`Cloud collection saved ${result.added} new sensor readings.`);
-  if(monitors.some(m=>m.error)) {console.error('A monitor could not return readings. Check that it is powered and online.');process.exitCode=1;}
+  const outcome=collectionOutcome(failures);
+  if(outcome.unavailable)console.log(`::warning title=Monitor unavailable::${outcome.unavailable} of ${devices.length} monitors returned no readings. Check that they are powered and online.`);
+  if(outcome.failed) {console.error('Collection failed for a monitor for a reason other than it being unavailable. See the diagnostics above.');process.exitCode=1;}
 } catch {
   // Deliberately do not log Amazon responses, exception bodies, or authentication data.
   console.error(`Cloud collection failed at ${errorStage}. Check the monitor or refresh the saved Amazon session from the Mac.`);
