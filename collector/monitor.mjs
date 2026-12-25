@@ -27,3 +27,9 @@ export async function readMonitor(amazon,device,{pause=ms=>new Promise(resolve=>
     }
   }
 }
+// An unavailable monitor is an expected condition that the dashboard already records, so it must not
+// fail the job. Anything else (rejected session, HTTP or network errors, unrecognised data) still does.
+export function collectionOutcome(failures) {
+  const unavailable=failures.filter(error=>error?.message==='state_unavailable').length;
+  return {unavailable,failed:failures.length>unavailable};
+}
